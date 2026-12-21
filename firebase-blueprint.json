@@ -1,0 +1,331 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil privat pemilik akun CMS (tanpa eksposur publik).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "role", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Konfigurasi utama situs website dinamis milik pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "accentColor": {
+          "type": "string",
+          "enum": ["#1D4ED8", "#0F172A", "#15803D", "#4338CA", "#B45309"]
+        },
+        "footerText": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "customCss": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "siteName",
+        "tagline",
+        "accentColor",
+        "footerText",
+        "customCss",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Page": {
+      "title": "Page",
+      "description": "Dokumen halaman dinamis (tipe builder blok atau iframe full-page).",
+      "type": "object",
+      "properties": {
+        "siteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "navLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36
+        },
+        "seoDescription": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "pageType": {
+          "type": "string",
+          "enum": ["builder", "iframe"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "showInNav": {
+          "type": "boolean"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "iframeMode": {
+          "type": "string",
+          "enum": ["url", "srcdoc"]
+        },
+        "iframeUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "iframeCode": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "iframeShowBar": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "siteId",
+        "ownerId",
+        "title",
+        "slug",
+        "navLabel",
+        "seoDescription",
+        "pageType",
+        "status",
+        "showInNav",
+        "orderIndex",
+        "iframeMode",
+        "iframeUrl",
+        "iframeCode",
+        "iframeShowBar",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContentBlock": {
+      "title": "ContentBlock",
+      "description": "Blok konten drag-and-drop di dalam halaman builder.",
+      "type": "object",
+      "properties": {
+        "pageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["hero", "richtext", "image", "cards", "html", "iframe_embed", "cta"]
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "imageAlt": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "buttonLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "buttonUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "htmlContent": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "cssContent": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "iframeUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "iframeHeight": {
+          "type": "number"
+        },
+        "align": {
+          "type": "string",
+          "enum": ["left", "center", "right"]
+        },
+        "cards": {
+          "type": "array",
+          "description": "Maksimal 6 item kartu dengan title dan description."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "pageId",
+        "ownerId",
+        "type",
+        "orderIndex",
+        "title",
+        "subtitle",
+        "body",
+        "imageUrl",
+        "imageAlt",
+        "caption",
+        "buttonLabel",
+        "buttonUrl",
+        "htmlContent",
+        "cssContent",
+        "iframeUrl",
+        "iframeHeight",
+        "align",
+        "cards",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Profil privat pengguna terautentikasi."
+    },
+    "/admins/{adminId}": {
+      "schema": "object",
+      "description": "Daftar ID administrator terkelola server/konsol (read-only bagi klien)."
+    },
+    "/sites/{siteId}": {
+      "schema": {
+        "$ref": "#/entities/SiteConfig"
+      },
+      "description": "Pengaturan situs CMS milik pengguna atau situs publik."
+    },
+    "/pages/{pageId}": {
+      "schema": {
+        "$ref": "#/entities/Page"
+      },
+      "description": "Daftar halaman dinamis (builder maupun iframe full-page)."
+    },
+    "/pages/{pageId}/blocks/{blockId}": {
+      "schema": {
+        "$ref": "#/entities/ContentBlock"
+      },
+      "description": "Subkoleksi blok konten drag-and-drop milik sebuah halaman."
+    }
+  }
+}

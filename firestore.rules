@@ -1,0 +1,353 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'aufmilionergrup@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string
+        && slug.size() >= 1
+        && slug.size() <= 80
+        && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUrlOrEmpty(url) {
+      return url is string && url.size() <= 1000 && (
+        url == '' ||
+        url.matches('^https?://.+') ||
+        url.matches('^/src/assets/.+') ||
+        url.matches('^/[a-zA-Z0-9_\\-/]*$')
+      );
+    }
+
+    function isValidButtonUrl(url) {
+      return url is string && url.size() <= 500 && (
+        url == '' ||
+        url == '#' ||
+        url.matches('^https?://.+') ||
+        url.matches('^#[a-zA-Z0-9_\\-]+$') ||
+        url.matches('^/[a-zA-Z0-9_\\-/]*$')
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.role == 'user'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll(['ownerId', 'siteName', 'tagline', 'accentColor', 'footerText', 'customCss', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'siteName', 'tagline', 'accentColor', 'footerText', 'customCss', 'visibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 80
+        && data.tagline is string && data.tagline.size() <= 180
+        && data.accentColor in ['#1D4ED8', '#0F172A', '#15803D', '#4338CA', '#B45309']
+        && data.footerText is string && data.footerText.size() <= 200
+        && data.customCss is string && data.customCss.size() <= 8000
+        && data.visibility in ['public', 'private']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPage(data) {
+      return data.keys().hasAll([
+        'siteId', 'ownerId', 'title', 'slug', 'navLabel', 'seoDescription',
+        'pageType', 'status', 'showInNav', 'orderIndex',
+        'iframeMode', 'iframeUrl', 'iframeCode', 'iframeShowBar',
+        'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'siteId', 'ownerId', 'title', 'slug', 'navLabel', 'seoDescription',
+          'pageType', 'status', 'showInNav', 'orderIndex',
+          'iframeMode', 'iframeUrl', 'iframeCode', 'iframeShowBar',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.siteId)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && isValidSlug(data.slug)
+        && data.navLabel is string && data.navLabel.size() >= 1 && data.navLabel.size() <= 36
+        && data.seoDescription is string && data.seoDescription.size() <= 240
+        && data.pageType in ['builder', 'iframe']
+        && data.status in ['draft', 'published']
+        && data.showInNav is bool
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 10000
+        && data.iframeMode in ['url', 'srcdoc']
+        && isValidUrlOrEmpty(data.iframeUrl)
+        && data.iframeCode is string && data.iframeCode.size() <= 60000
+        && data.iframeShowBar is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCardList(cards) {
+      return cards is list
+        && cards.size() <= 6
+        && (
+          cards.size() == 0 || (
+            cards[0] is map
+            && cards[0].keys().hasAll(['title', 'description'])
+            && cards[0].keys().hasOnly(['title', 'description'])
+            && cards[0].title is string && cards[0].title.size() <= 120
+            && cards[0].description is string && cards[0].description.size() <= 400
+          )
+        );
+    }
+
+    function isValidContentBlock(data, pageId) {
+      return data.keys().hasAll([
+        'pageId', 'ownerId', 'type', 'orderIndex',
+        'title', 'subtitle', 'body', 'imageUrl', 'imageAlt', 'caption',
+        'buttonLabel', 'buttonUrl', 'htmlContent', 'cssContent',
+        'iframeUrl', 'iframeHeight', 'align', 'cards',
+        'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'pageId', 'ownerId', 'type', 'orderIndex',
+          'title', 'subtitle', 'body', 'imageUrl', 'imageAlt', 'caption',
+          'buttonLabel', 'buttonUrl', 'htmlContent', 'cssContent',
+          'iframeUrl', 'iframeHeight', 'align', 'cards',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.pageId)
+        && data.pageId == pageId
+        && isValidId(data.ownerId)
+        && data.type in ['hero', 'richtext', 'image', 'cards', 'html', 'iframe_embed', 'cta']
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 10000
+        && data.title is string && data.title.size() <= 160
+        && data.subtitle is string && data.subtitle.size() <= 360
+        && data.body is string && data.body.size() <= 8000
+        && isValidUrlOrEmpty(data.imageUrl)
+        && data.imageAlt is string && data.imageAlt.size() <= 160
+        && data.caption is string && data.caption.size() <= 240
+        && data.buttonLabel is string && data.buttonLabel.size() <= 60
+        && isValidButtonUrl(data.buttonUrl)
+        && data.htmlContent is string && data.htmlContent.size() <= 30000
+        && data.cssContent is string && data.cssContent.size() <= 15000
+        && isValidUrlOrEmpty(data.iframeUrl)
+        && data.iframeHeight is number && data.iframeHeight >= 180 && data.iframeHeight <= 1400
+        && data.align in ['left', 'center', 'right']
+        && isValidCardList(data.cards)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: admins (read-only marker collection) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // --- Collection: users (strict PII owner isolation) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- Collection: sites ---
+    match /sites/{siteId} {
+      allow get: if isValidId(siteId) && (
+        existing().visibility == 'public'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if existing().visibility == 'public'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isValidId(siteId)
+        && isVerified()
+        && isValidSiteConfig(incoming())
+        && siteId == request.auth.uid
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(siteId)
+        && isVerified()
+        && isValidSiteConfig(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'siteName', 'tagline', 'accentColor', 'footerText', 'customCss', 'visibility', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(siteId) && (
+        (isVerified() && existing().ownerId == request.auth.uid)
+        || isAdmin()
+      );
+    }
+
+    // --- Collection: pages ---
+    match /pages/{pageId} {
+      allow get: if isValidId(pageId) && (
+        existing().status == 'published'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if existing().status == 'published'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isValidId(pageId)
+        && isVerified()
+        && isValidPage(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/sites/$(incoming().siteId))
+        && get(/databases/$(database)/documents/sites/$(incoming().siteId)).data.ownerId == request.auth.uid;
+
+      allow update: if isValidId(pageId)
+        && isVerified()
+        && isValidPage(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().siteId == existing().siteId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          // Action: Reorder menu navigasi (drag-and-drop)
+          || incoming().diff(existing()).affectedKeys().hasOnly(['orderIndex', 'updatedAt'])
+          // Action: Publikasi / draf & tampilan menu
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'showInNav', 'updatedAt'])
+          // Action: Sunting metadata halaman & konfigurasi iframe
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'slug', 'navLabel', 'seoDescription', 'pageType', 'status',
+            'showInNav', 'orderIndex', 'iframeMode', 'iframeUrl', 'iframeCode',
+            'iframeShowBar', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(pageId) && (
+        (isVerified() && existing().ownerId == request.auth.uid)
+        || isAdmin()
+      );
+
+      // --- Subcollection: blocks (Master Gate via parent page) ---
+      match /blocks/{blockId} {
+        allow get: if isValidId(pageId) && isValidId(blockId) && (
+          get(/databases/$(database)/documents/pages/$(pageId)).data.status == 'published'
+          || (isSignedIn() && get(/databases/$(database)/documents/pages/$(pageId)).data.ownerId == request.auth.uid)
+          || isAdmin()
+        );
+        allow list: if isValidId(pageId) && (
+          get(/databases/$(database)/documents/pages/$(pageId)).data.status == 'published'
+          || (isSignedIn() && get(/databases/$(database)/documents/pages/$(pageId)).data.ownerId == request.auth.uid)
+          || isAdmin()
+        );
+
+        allow create: if isValidId(pageId)
+          && isValidId(blockId)
+          && isVerified()
+          && isValidContentBlock(incoming(), pageId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/pages/$(pageId))
+          && get(/databases/$(database)/documents/pages/$(pageId)).data.ownerId == request.auth.uid;
+
+        allow update: if isValidId(pageId)
+          && isValidId(blockId)
+          && isVerified()
+          && isValidContentBlock(incoming(), pageId)
+          && exists(/databases/$(database)/documents/pages/$(pageId))
+          && (
+            get(/databases/$(database)/documents/pages/$(pageId)).data.ownerId == request.auth.uid
+            || isAdmin()
+          )
+          && incoming().pageId == existing().pageId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            // Action: Urutkan blok (drag-and-drop)
+            || incoming().diff(existing()).affectedKeys().hasOnly(['orderIndex', 'updatedAt'])
+            // Action: Sunting isi blok
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'type', 'orderIndex', 'title', 'subtitle', 'body', 'imageUrl', 'imageAlt',
+              'caption', 'buttonLabel', 'buttonUrl', 'htmlContent', 'cssContent',
+              'iframeUrl', 'iframeHeight', 'align', 'cards', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(pageId) && isValidId(blockId) && (
+          (isVerified() && get(/databases/$(database)/documents/pages/$(pageId)).data.ownerId == request.auth.uid)
+          || isAdmin()
+        );
+      }
+    }
+  }
+}

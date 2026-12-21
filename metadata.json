@@ -1,0 +1,6 @@
+{
+  "name": "LamanCMS",
+  "description": "Aplikasi website dan CMS halaman dinamis dengan editor drag-and-drop, halaman iframe full-page, integrasi database Firebase, ekspor HTML/CSS/JS, serta tutorial lengkap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
